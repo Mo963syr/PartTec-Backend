@@ -2,6 +2,7 @@ const express = require('express');
 const mongoose = require('mongoose');
 const path = require('path');
 const fs = require('fs');
+const cors = require('cors');
 require('dotenv').config();
 
 const carRoutes = require('./routes/car.Routes');
@@ -22,13 +23,9 @@ const vinRoutes = require('./routes/vin.routes');
 const warehouseRoutes = require('./routes/warehouse.routes');
 const seedData = require('./seed/carSeeder');
 
-const cors = require('cors');
-
 const app = express();
 
-// Middlewares
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+// 1. إعداد CORS أولاً قبل أي Static أو Routes
 const allowedOrigins = [
   'https://parttec.netlify.app',
   'http://localhost:59567',
@@ -41,12 +38,12 @@ const allowedOrigins = [
 app.use(
   cors({
     origin: function (origin, callback) {
-      // السماح للطلبات بدون origin (مثل curl أو تطبيقات الموبايل الأصلية)
+      // السماح للطلبات التي لا تملك Origin (مثل تطبيقات الموبايل الأصلية أو curl)
       if (!origin) return callback(null, true);
       if (allowedOrigins.includes(origin)) {
         return callback(null, true);
       }
-      return callback(new Error('Not allowed by CORS'));
+      return callback(new Error(`Origin not allowed by CORS: ${origin}`));
     },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
@@ -54,34 +51,24 @@ app.use(
   }),
 );
 
-// Middlewares
+// 2. Middlewares الأساسية
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-if (!fs.existsSync(path.join(__dirname, 'uploads/parts'))) {
-  fs.mkdirSync(path.join(__dirname, 'uploads/parts'), { recursive: true });
+// 3. التأكد من وجود مجلدات الرفع وخدمة الملفات الثابتة بعد CORS
+const uploadsDir = path.join(__dirname, 'uploads');
+const partsUploadsDir = path.join(uploadsDir, 'parts');
+
+if (!fs.existsSync(partsUploadsDir)) {
+  fs.mkdirSync(partsUploadsDir, { recursive: true });
 }
 
-// خدمة الملفات الثابتة بعد CORS
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
-app.use('/parttec/uploads', express.static(path.join(__dirname, 'uploads')));
+app.use('/uploads', express.static(uploadsDir));
+app.use('/parttec/uploads', express.static(uploadsDir));
 
-// في NestJS (main.ts)
-// app.enableCors({
-//   origin: true, // يسمح بالاتصال من أي بورت محلي لتطبيق Flutter
-//   credentials: true,
-// });
-app.options('*', cors());
-
-// ✅ اجمع كل الراوتات داخل Router واحد
+// 4. تجميع الراوتات ضمن Router واحد
 const api = express.Router();
 
-// app.js أو server.js
-
-if (!fs.existsSync('uploads/parts')) {
-  fs.mkdirSync('uploads/parts', { recursive: true });
-}
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 api.use('/pricing', pricingRoutes);
 api.use('/cars', carRoutes);
 api.use('/car-brands', carBrands);
@@ -99,17 +86,17 @@ api.use('/comment', Comment);
 api.use('/payment', paymentRoutes);
 api.use('/vin', vinRoutes);
 api.use('/warehouses', warehouseRoutes);
-// ✅ prefix مرة واحدة
+
+// ربط الـ API تحت المسار /parttec
 app.use('/parttec', api);
 
-// Health
+// Health check
 app.get('/health', (req, res) => {
   res.json({ status: 'OK', timestamp: new Date().toISOString() });
 });
 
-function listEndpoints(app) {
+function listEndpoints(appInstance) {
   const routes = [];
-
   const normalizeSlashes = (s) => s.replace(/\/+/g, '/');
 
   function cleanMountPath(layer) {
@@ -119,16 +106,14 @@ function listEndpoints(app) {
 
     s = s
       .replace(/^\/\^\\\//, '/')
-      .replace(/\\\/\?\(\?=\\\/\|\$\)\$\/i$/, '') // شيل \/?(?=\/|$)$/i
-      .replace(/\$\/i$/, '') // احتياط
+      .replace(/\\\/\?\(\?=\\\/\|\$\)\$\/i$/, '')
+      .replace(/\$\/i$/, '')
       .replace(/\/i$/, '');
 
     s = s.replace(/\\\//g, '/');
-
     s = s.replace(/\/\?\(\?=\/\|\$\)/g, '');
     s = s.replace(/\(\?=\/\|\$\)/g, '');
-    s = s.replace(/\/\?/g, ''); // لو بقيت
-
+    s = s.replace(/\/\?/g, '');
     s = s.replace(/^\^/, '').replace(/\$$/, '');
 
     if (s && !s.startsWith('/')) s = '/' + s;
@@ -137,6 +122,8 @@ function listEndpoints(app) {
   }
 
   function walk(stack, basePath = '') {
+    if (!Array.isArray(stack)) return;
+
     stack.forEach((layer) => {
       if (layer.route) {
         const p = layer.route.path;
@@ -154,7 +141,6 @@ function listEndpoints(app) {
         return;
       }
 
-      // Router
       if (layer.name === 'router' && layer.handle?.stack) {
         const mount = cleanMountPath(layer);
         const nextBase = normalizeSlashes((basePath || '') + (mount || ''));
@@ -163,38 +149,39 @@ function listEndpoints(app) {
     });
   }
 
-  walk(app._router?.stack || [], '');
+  walk(appInstance._router?.stack || [], '');
 
   const grouped = new Map();
   routes
     .map((r) => ({
       method: r.method,
-      path: normalizeSlashes(r.path).replace(/\/$/, '') || '/', // شيل / آخر المسار
+      path: normalizeSlashes(r.path).replace(/\/$/, '') || '/',
     }))
     .sort((a, b) =>
       a.path === b.path
         ? a.method.localeCompare(b.method)
         : a.path.localeCompare(b.path),
     )
-    .forEach(({ method, path }) => {
-      if (!grouped.has(path)) grouped.set(path, new Set());
-      grouped.get(path).add(method);
+    .forEach(({ method, path: routePath }) => {
+      if (!grouped.has(routePath)) grouped.set(routePath, new Set());
+      grouped.get(routePath).add(method);
     });
 
   console.log('\n================= ✅ API ENDPOINTS =================');
   console.log('===================================================');
   console.log('✅ تم تحميل ميزة: رفع وضغط عدة صور (WebP) بنجاح!');
   console.log('📅 تاريخ التشغيل:', new Date().toLocaleString());
-  [...grouped.entries()].forEach(([path, methodsSet]) => {
+  [...grouped.entries()].forEach(([routePath, methodsSet]) => {
     const methods = [...methodsSet].sort().join(', ');
-    console.log(`${methods.padEnd(22)} ${path}`);
+    console.log(`${methods.padEnd(22)} ${routePath}`);
   });
   console.log('====================================================\n');
 }
-console.log('===================================================');
-/* ========================= */
+
+// 5. إعداد المنطقة الزمنية والاتصال بقاعدة البيانات
 process.env.TZ = 'Europe/Istanbul';
 mongoose.set('strictQuery', true);
+
 if (process.env.NODE_ENV !== 'test') {
   const PORT = process.env.PORT || 3001;
   const uri = process.env.MONGO_URI;
@@ -210,7 +197,6 @@ if (process.env.NODE_ENV !== 'test') {
       console.log('✅ تم الاتصال بقاعدة بيانات PartTec في MongoDB Atlas');
       app.listen(PORT, () => {
         console.log(`🚀 الخادم يعمل على المنفذ ${PORT}`);
-
         listEndpoints(app);
       });
       await seedData();
