@@ -37,12 +37,18 @@ const allowedOrigins = [
 
 app.use(
   cors({
-    origin: function (origin, callback) {
-      // السماح للطلبات التي لا تملك Origin (مثل تطبيقات الموبايل الأصلية أو curl)
+    origin: (origin, callback) => {
+      // السماح لطلبات التطبيقات الأصلية وcurl التي لا ترسل Origin
       if (!origin) return callback(null, true);
-      if (allowedOrigins.includes(origin)) {
+
+      // السماح بمنافذ localhost المتغيرة أثناء التطوير
+      const isLocalDevOrigin =
+        /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+
+      if (allowedOrigins.includes(origin) || isLocalDevOrigin) {
         return callback(null, true);
       }
+
       return callback(new Error(`Origin not allowed by CORS: ${origin}`));
     },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
