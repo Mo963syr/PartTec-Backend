@@ -29,24 +29,43 @@ const app = express();
 // Middlewares
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
-app.use('/parttec/uploads', express.static(path.join(__dirname, 'uploads')));
+const allowedOrigins = [
+  'https://parttec.netlify.app',
+  'http://localhost:59567',
+  'http://localhost:54284',
+  'http://localhost:3000',
+  'http://localhost:3001',
+  'http://127.0.0.1:59567',
+];
 
 app.use(
   cors({
-    // origin: [
-    //   'http://localhost:59567',
-    //   'http://localhost:54284',
-    //   'http://localhost:3000',
-    //   'http://127.0.0.1:59567',
-    //   'http://187.124.3.3',
-    // ],
-    origin: '*', // السماح لجميع الروابط
+    origin: function (origin, callback) {
+      // السماح للطلبات بدون origin (مثل curl أو تطبيقات الموبايل الأصلية)
+      if (!origin) return callback(null, true);
+      if (allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error('Not allowed by CORS'));
+    },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
     credentials: true,
   }),
 );
+
+// Middlewares
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+if (!fs.existsSync(path.join(__dirname, 'uploads/parts'))) {
+  fs.mkdirSync(path.join(__dirname, 'uploads/parts'), { recursive: true });
+}
+
+// خدمة الملفات الثابتة بعد CORS
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+app.use('/parttec/uploads', express.static(path.join(__dirname, 'uploads')));
+
 // في NestJS (main.ts)
 // app.enableCors({
 //   origin: true, // يسمح بالاتصال من أي بورت محلي لتطبيق Flutter

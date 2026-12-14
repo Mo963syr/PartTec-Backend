@@ -23,7 +23,7 @@ const {
 // ==========================================
 // 1. الثوابت (Constants)
 // ==========================================
-const BASE_URL = 'http://187.124.131.209:3001';
+const BASE_URL = 'moafaqaqeed.tech';
 const UPLOAD_PATH = '/uploads/parts';
 const MAX_IMAGES = 10;
 // ينستمسنتي
