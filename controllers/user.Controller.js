@@ -147,7 +147,7 @@ exports.getUserData = async (req, res) => {
     const userData = await User.find({
       role: 'user',
       _id: req.params.userId,
-    }).select('name email phoneNumber province');
+    }).select('name email phoneNumber province profileImage');
 
     // const user_id = users.map((u) => u._id);
 
@@ -171,7 +171,7 @@ exports.updateUserData = async (req, res) => {
   try {
     const { userId } = req.params;
 
-    const allowed = ['name', 'email', 'phoneNumber', 'province'];
+    const allowed = ['name', 'email', 'phoneNumber', 'province','profileImage'];
     const updates = {};
     for (const key of allowed) {
       if (req.body[key] !== undefined) updates[key] = req.body[key];
@@ -188,7 +188,7 @@ exports.updateUserData = async (req, res) => {
       { _id: userId, role: 'user' },
       { $set: updates },
       { new: true, runValidators: true },
-    ).select('name email phoneNumber province role');
+    ).select('name email phoneNumber province role profileImage');
 
     if (!user) {
       return res.status(404).json({

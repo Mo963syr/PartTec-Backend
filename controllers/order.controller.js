@@ -680,7 +680,7 @@ exports.getOrdersForSeller = async (req, res) => {
           select: 'name price user manufacturer model year serialNumber imageUrl location',
         },
       })
-      .populate('userId', 'name email phoneNumber');
+      .populate('userId', 'name email phoneNumber profileImage');
 
     const ordersWithSummary = await Order.find()
       .populate({
@@ -698,7 +698,7 @@ exports.getOrdersForSeller = async (req, res) => {
           },
         ],
       })
-      .populate('userId', 'name email phoneNumber')
+      .populate('userId', 'name email phoneNumber profileImage')
       .sort({ createdAt: -1 });
 
     const fromCart = orders
@@ -713,6 +713,7 @@ exports.getOrdersForSeller = async (req, res) => {
             name: order.userId?.name,
             email: order.userId?.email,
             phoneNumber: order.userId?.phoneNumber,
+            profileImage: order.userId?.profileImage || '',
           },
           status: order.status,
           createdAt: order.createdAt,
@@ -730,6 +731,7 @@ exports.getOrdersForSeller = async (req, res) => {
             imageUrl: item.partId.imageUrl,
             location: item.partId.location || '',
             description: '',
+            
           })),
           totalAmount: sellerParts.reduce(
             (sum, item) => sum + item.quantity * (item.partId.price || 0),
@@ -808,7 +810,7 @@ exports.viewspicificordercompleted = async (req, res) => {
           select: 'name price user imageUrl location',
         },
       })
-      .populate('userId', 'name email phoneNumber');
+      .populate('userId', 'name email phoneNumber profileImage');
 
     const ordersWithSummary = await Order.find({
       userId: sellerId,
@@ -828,7 +830,7 @@ exports.viewspicificordercompleted = async (req, res) => {
           },
         ],
       })
-      .populate('userId', 'name email phoneNumber')
+      .populate('userId', 'name email phoneNumber profileImage')
       .sort({ createdAt: -1 });
 
     const fromCart = orders
@@ -843,6 +845,7 @@ exports.viewspicificordercompleted = async (req, res) => {
             name: order.userId?.name,
             email: order.userId?.email,
             phoneNumber: order.userId?.phoneNumber,
+            profileImage: order.userId?.profileImage || '',
           },
           status: order.status,
           createdAt: order.createdAt,
