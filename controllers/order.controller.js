@@ -677,10 +677,10 @@ exports.getOrdersForSeller = async (req, res) => {
         populate: {
           path: 'partId',
           match: { user: sellerId },
-          select: 'name price user imageUrl location',
+          select: 'name price user manufacturer model year serialNumber imageUrl location',
         },
       })
-      .populate('userId', 'name email');
+      .populate('userId', 'name email phoneNumber');
 
     const ordersWithSummary = await Order.find()
       .populate({
@@ -698,7 +698,7 @@ exports.getOrdersForSeller = async (req, res) => {
           },
         ],
       })
-      .populate('userId', 'name email')
+      .populate('userId', 'name email phoneNumber')
       .sort({ createdAt: -1 });
 
     const fromCart = orders
@@ -712,6 +712,7 @@ exports.getOrdersForSeller = async (req, res) => {
             _id: order.userId?._id,
             name: order.userId?.name,
             email: order.userId?.email,
+            phoneNumber: order.userId?.phoneNumber,
           },
           status: order.status,
           createdAt: order.createdAt,
@@ -719,9 +720,10 @@ exports.getOrdersForSeller = async (req, res) => {
           items: sellerParts.map((item) => ({
             partId: item.partId._id,
             name: item.partId.name,
-            manufacturer: null,
-            model: null,
-            year: null,
+            manufacturer: item.partId.manufacturer,
+            model: item.partId.model,
+            year: item.partId.year,
+            serialNumber: item.partId.serialNumber,
             price: item.partId.price,
             quantity: item.quantity,
             total: item.quantity * (item.partId.price || 0),
@@ -751,6 +753,7 @@ exports.getOrdersForSeller = async (req, res) => {
             _id: order.userId?._id,
             name: order.userId?.name,
             email: order.userId?.email,
+            phoneNumber: order.userId?.phoneNumber,
           },
           status: order.status,
           createdAt: order.createdAt,
@@ -805,7 +808,7 @@ exports.viewspicificordercompleted = async (req, res) => {
           select: 'name price user imageUrl location',
         },
       })
-      .populate('userId', 'name email');
+      .populate('userId', 'name email phoneNumber');
 
     const ordersWithSummary = await Order.find({
       userId: sellerId,
@@ -825,7 +828,7 @@ exports.viewspicificordercompleted = async (req, res) => {
           },
         ],
       })
-      .populate('userId', 'name email')
+      .populate('userId', 'name email phoneNumber')
       .sort({ createdAt: -1 });
 
     const fromCart = orders
@@ -839,6 +842,7 @@ exports.viewspicificordercompleted = async (req, res) => {
             _id: order.userId?._id,
             name: order.userId?.name,
             email: order.userId?.email,
+            phoneNumber: order.userId?.phoneNumber,
           },
           status: order.status,
           createdAt: order.createdAt,
@@ -878,6 +882,7 @@ exports.viewspicificordercompleted = async (req, res) => {
             _id: order.userId?._id,
             name: order.userId?.name,
             email: order.userId?.email,
+            phoneNumber: order.userId?.phoneNumber,
           },
           status: order.status,
           createdAt: order.createdAt,
