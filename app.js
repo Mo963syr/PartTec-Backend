@@ -25,32 +25,10 @@ const seedData = require('./seed/carSeeder');
 
 const app = express();
 
-// 1. إعداد CORS أولاً قبل أي Static أو Routes
-const allowedOrigins = [
-  'https://parttec.netlify.app',
-  'http://localhost:59567',
-  'http://localhost:54284',
-  'http://localhost:3000',
-  'http://localhost:3001',
-  'http://127.0.0.1:59567',
-];
-
+// 1. إعداد CORS أولاً ليشمل جميع المسارات والـ origins
 app.use(
   cors({
-    origin: (origin, callback) => {
-      // السماح لطلبات التطبيقات الأصلية وcurl التي لا ترسل Origin
-      if (!origin) return callback(null, true);
-
-      // السماح بمنافذ localhost المتغيرة أثناء التطوير
-      const isLocalDevOrigin =
-        /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
-
-      if (allowedOrigins.includes(origin) || isLocalDevOrigin) {
-        return callback(null, true);
-      }
-
-      return callback(new Error(`Origin not allowed by CORS: ${origin}`));
-    },
+    origin: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
     credentials: true,
@@ -69,6 +47,8 @@ if (!fs.existsSync(partsUploadsDir)) {
   fs.mkdirSync(partsUploadsDir, { recursive: true });
 }
 
+// The global CORS middleware above must echo the requesting origin here;
+// a wildcard conflicts with credentialed CORS requests.
 app.use('/uploads', express.static(uploadsDir));
 app.use('/parttec/uploads', express.static(uploadsDir));
 
